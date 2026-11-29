@@ -9,7 +9,7 @@
 和别人撞在同一行、没法直接合并的，机器人替他把这一行加进列表，再关闭 Pull Request。
 不符合的留言说明原因并关闭。
 
-环境变量：GITHUB_TOKEN、REPO（owner/name）、PR（编号）。
+环境变量：GITHUB_TOKEN、REPO（owner/name）、PR（编号；空着就把还开着的 Pull Request 都过一遍）。
 """
 import base64, json, os, re, sys, urllib.error, urllib.request
 
@@ -112,7 +112,26 @@ def readme_at(repo, ref):
 
 
 def main():
-    repo, n = os.environ['REPO'], int(os.environ['PR'])
+    repo = os.environ['REPO']
+    if os.environ.get('PR', '').strip():
+        return handle(repo, int(os.environ['PR']))
+    # 补扫：把还开着的 Pull Request 都过一遍（最多 100 个），一个出错不耽误别的
+    code, prs = call('GET', '/repos/%s/pulls?state=open&per_page=100&sort=created&direction=asc' % repo)
+    if code != 200:
+        sys.exit('列不出打开的 Pull Request：%s' % code)
+    failed = 0
+    for p in prs:
+        try:
+            handle(repo, p['number'])
+        except SystemExit as e:
+            failed += 1
+            print('#%d 出错：%s' % (p['number'], e))
+    print('补扫了 %d 个，出错 %d 个' % (len(prs), failed))
+    if failed:
+        sys.exit(1)
+
+
+def handle(repo, n):
     code, p = call('GET', '/repos/%s/pulls/%d' % (repo, n))
     if code != 200:
         sys.exit('读不到 Pull Request：%s %s' % (code, p))
