@@ -29,3 +29,4 @@ hi，千里码的用户，欢迎来到 GitHub。
 * qltest-b
 * qltest-e
 * qltest-c
+* qltest-d
