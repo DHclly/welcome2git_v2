@@ -1,0 +1,32 @@
+name: automerge
+
+# 有人发 Pull Request 就检查：只在 README.md 的通过列表末尾加了一行用户名的，自动合并；别的留言说明原因并关闭。
+# 用 pull_request_target：在本仓库默认分支的环境里跑，拿得到能合并的令牌；因此这里绝不取出、也不运行 Pull Request 里的代码，
+# 只通过 GitHub 的接口读它改了什么。检查脚本是默认分支上的那一份。
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# 一个一个来，免得两个同时合并
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4          # pull_request_target 下取出的是本仓库默认分支，不是 Pull Request 的代码
+        with:
+          persist-credentials: false
+      - name: check and merge
+        run: python3 .github/scripts/check_pr.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
